@@ -34,15 +34,13 @@ Before starting any new development in this repo:
    collide with local uncommitted work, **stop and ask** rather than merging, rebasing
    or stashing on your own.
 
-**Remote:** `github.com/HexaHexes/<name>`. There is no `main`: the default
-branch carries the whole Stonecutter tree, with every supported loader and
-Minecraft version present as a `versions/<mc>-<loader>` node (see Git &
-release and the Stonecutter section). Some default branches predate that
-ruling and still carry a loader-line name (e.g. `neoforge-1.21.1`,
-`forge-1.20.1`) - the tree, not the branch name, defines the targets. Direct
-pushes to the default branch are blocked by branch rulesets - land changes
-through a PR. Push anything only after checks are green and the user has
-given the go.
+**Remote:** `github.com/HexaHexes/<name>`. The default branch is `main`: it
+carries the whole Stonecutter tree, with every supported loader and Minecraft
+version present as a `versions/<mc>-<loader>` node (see Git & release and the
+Stonecutter section). Releases are lockstep - one release per mod_version,
+tagged with the bare version and carrying every target's jar. Direct pushes
+to the default branch are blocked by branch rulesets - land changes through a
+PR. Push anything only after checks are green and the user has given the go.
 
 **Pulling rule updates:** when the template's `agents/AGENTS.md` changes, pull the
 file into this repo verbatim as its own PR - never re-type or patch it by hand.
@@ -174,17 +172,18 @@ file into this repo verbatim as its own PR - never re-type or patch it by hand.
 - **One tree, many targets (Stonecutter; ruling issue #132):** the build
   carries every supported loader/version pair as a `versions/<mc>-<loader>`
   node in ONE branch - there are no per-loader build branches. `release.yml`
-  enumerates the nodes and cuts one release per target from a single commit:
-  the release tag is `<loader>-<mc_version>-<version>` (e.g.
-  `neoforge-1.21.1-1.0.0-alpha.02` - no mod id, no `v` prefix; the same string
-  is the CurseForge/Modrinth version, and template#126's `<loader>-<mc>-<version>`
-  is the Packages GAV) and the jar is
-  `versions/<node>/build/libs/<mod_id>-<loader>-<mc_version>-<version>.jar`.
+  builds the whole tree and cuts **one lockstep release per mod_version**:
+  the release tag is the bare version (e.g. `1.0.0-alpha.02` - no mod id, no
+  loader prefix, no `v` prefix; the same string is the CurseForge/Modrinth
+  version) and the release carries EVERY target's jar
+  (`versions/<node>/build/libs/<mod_id>-<loader>-<mc_version>-<version>.jar`,
+  one per node). The per-target Maven coordinates are a Packages concern:
+  template#126's `<artifactId>:<loader>-<mc_version>-<version>` per node,
+  published by `publish.yml` (which publishes every node from the tag).
   Each node's `gradle.properties` carries `loader_id` + `minecraft_version`;
   the shared `gradle.properties` carries the mod identity and the single
-  `mod_version` every target publishes. Workflow push triggers carry every
-  supported loader pattern (`neoforge-*`, `forge-*`) - shared workflow files
-  list them ALL so they stay byte-identical across repos (issue #114).
+  `mod_version` every target publishes. Workflow push triggers match `main`
+  only - there are no per-loader patterns to keep in step.
 - Push only after checks are green **and** the user has given the go.
 - Never sweep the user's uncommitted work into a commit — commit only what is intended.
 - **Commit subjects are changelog lines.** Releases carry an auto-generated
@@ -207,12 +206,12 @@ file into this repo verbatim as its own PR - never re-type or patch it by hand.
 - **One feature or bugfix per branch:** develop each on its own feature branch and
   merge it into the default branch through a pull request with a **squash merge**.
   The PR body must detail the work done, following `.github/pull_request_template.md`.
-  Feature branches never start with a loader id (`neoforge-*`, `forge-*`): workflow
-  push triggers match branch names, so a `forge-*` PR branch runs that line's
-  version-bump and Release on the PR itself - the bump then rides the squash into
-  the default branch (seen in neoforge-mod-template #118), and in a mod repo (alpha
-  releases enabled) the Release tags the PR head instead of the merge. Prefix
-  feature branches with `fix-`, `feat-`, `port-` or similar.
+  Feature branches never start with a loader id (`neoforge-*`, `forge-*`): the
+  loader patterns are the trigger vocabulary of the retired line-branch scheme,
+  and a collision would run release flows on the PR itself (seen in
+  neoforge-mod-template #118). The push triggers now match `main` only, but the
+  naming rule stands. Prefix feature branches with `fix-`, `feat-`, `port-` or
+  similar.
 
 ## Multi-target maintenance (one tree; ruling #132)
 
@@ -236,13 +235,13 @@ by hand is carried by the tree itself.
   identifiable classes/packages behind the gates; a business-logic fix should
   rarely need to touch them.
 - **Release numbers match across targets by construction.** One
-  `mod_version`, one commit, and `release.yml` cuts one tag per node
-  (`<loader>-<mc_version>-<version>`) from it. Identical content can no
-  longer ship as different numbers on two lines (the 2026-12-01 drift: the
-  same change released as 1.1.1-alpha.01 on one line and 1.1.0-alpha.07 on
-  the other, which is what the lockstep rule of #126 existed to prevent).
+  `mod_version`, one commit, one lockstep release tagged with that version
+  and carrying every target's jar. Identical content can no longer ship as
+  different numbers on two lines (the 2026-12-01 drift: the same change
+  released as 1.1.1-alpha.01 on one line and 1.1.0-alpha.07 on the other,
+  which is what the lockstep rule of #126 existed to prevent).
 - **Files that must stay byte-identical across repos** (so template pulls
-  apply cleanly): the shared workflows (union loader triggers), this file
+  apply cleanly): the shared workflows, this file
   (verbatim pulls), `.gitattributes`, `.github/scripts/stable-baseline.sh`,
   the `gradle.properties` key set (values differ per node and per repo -
   `loader_id`, versions, Java level - keys never), the `settings.gradle.kts`
@@ -438,11 +437,11 @@ The org's approved rewrite of record is `tensura-jade` PR #27
   analyze/static (gated after the post-transition observation, template issue
   #43); the only exclusions are data-only repos where the workflows do not
   exist (they must never require a check that can never run).- `version-bump.yml` opens an isolated version-bump PR (only the version file changes).
-- `release.yml` publishes one GitHub release per target on a push to the default
-  branch when that release does not exist yet, attaching the jar the build produced.
-  Targets are discovered from `versions/*/gradle.properties`; the tag is
-  `<loader>-<mc_version>-<version>` (derived from `loader_id` +
-  `minecraft_version`), so adding a node or renaming needs no edit here. Pre-releases are
+- `release.yml` publishes **one lockstep GitHub release per mod_version** -
+  tagged with the bare version and carrying every target's jar - on a push to
+  `main` when that release does not exist yet. Targets are discovered from
+  `versions/*/gradle.properties` (the jars from their build dirs), so adding a
+  node needs no edit here. Pre-releases are
   enabled by default: an `-alpha`/`-beta` version publishes on the first push
   that would create it (the default lives in release.yml as
   `${ALPHA_RELEASES:-true}` - repository variables cannot ship in template
@@ -450,9 +449,11 @@ The org's approved rewrite of record is `tensura-jade` PR #27
   to opt out, which skips with a log line rather than a failure. Promoted from
   `tensura-iaf-growth`, the org's reference implementation, and its release
   notes are player-facing - rewrite them when promoting the file into a mod.
-- `publish.yml` publishes the jar as a Maven artifact to the org's GitHub Packages
-  registry whenever a GitHub release is published, via the `maven-publish` block in
-  `build.gradle` (artifactId is `mod_id`; pom metadata comes from `gradle.properties`;
+- `publish.yml` publishes every target's jar as a Maven artifact to the org's
+  GitHub Packages registry whenever a GitHub release is published - one GAV per
+  node (`<artifactId>:<loader>-<mc_version>-<version>`, template#126), via the
+  `maven-publish` block in each node's build script (pom metadata comes from
+  `gradle.properties`;
   the block's URL names the repository it lives in - the rename checklist covers it).
   Alpha, beta and stable releases all publish: pre-releases are gated upstream by
   `release.yml`, so anything that reaches "release published" is meant to be
