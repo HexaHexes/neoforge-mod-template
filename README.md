@@ -51,12 +51,11 @@ known places. Search the repo for each of these before you start.
    (`loader_id` + `minecraft_version`), giving the org-standard jar name
    `<mod_id>-<loader>-<mc_version>-<version>.jar`. Leave it unless you want a
    jar name that differs from that formula.
-4. **Default branch**: it must be the loader line, never `main` -
-   `neoforge-1.21.1` when this template's line is right for you. A repo created
-   from this template already has it; otherwise rename the branch
-   (`gh api -X POST repos/HexaHexes/<repo-name>/branches/<old>/rename -f
-   new_name=<loader>-<mc_version>`) before the first PR. The branch rulesets
-   track the default branch, so they follow the rename.
+4. **Default branch**: it is `main` - the one-tree rule. A repo created from
+   this template already has it; otherwise rename the branch (`gh api -X POST
+   repos/HexaHexes/<repo-name>/branches/<old>/rename -f new_name=main`) before
+   the first PR, and update the rulesets' ref patterns to `main` - ruleset
+   patterns do NOT follow a rename (observed in the 2026-12-08 rename).
 5. **Java package**: move `src/main/java/org/bitwisemadness/examplemod/` and
    `src/gametest/java/org/bitwisemadness/examplemod/` to your new
    `mod_group_id` path, and update the `package` declarations.
